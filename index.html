@@ -1,0 +1,1293 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gerador Shadowdark – 3d6 Down the Line</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#0a0a0a;
+      --fg:#f2f2f2;
+      --muted:#bdbdbd;
+      --accent:#ffffff;
+      --border:#3a3a3a;
+      --danger:#ff4d4d;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--fg);
+      font-family: "Montserrat", system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+      line-height:1.4;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .wrap{ max-width:900px; margin:0 auto; padding:32px 20px 80px; }
+    header{ display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; border-bottom:1px solid var(--border); padding-bottom:16px; }
+    h1{ font-size:clamp(22px,3.5vw,34px); margin:0; letter-spacing:0.5px; }
+    .sub{ color:var(--muted); font-size:14px; }
+
+    section{ border:1px solid var(--border); border-radius:12px; padding:20px; margin:18px 0; background: rgba(255,255,255,0.02); }
+    section h2{ margin:0 0 12px 0; font-size:20px; }
+    .row{display:flex; flex-wrap:wrap; gap:12px; align-items:center}
+    .field{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    input[type="text"], select{
+      background:#111; color:var(--fg); border:1px solid var(--border);
+      border-radius:10px; padding:12px 14px; outline:none; min-width:260px; font:inherit;
+    }
+    button{
+      appearance:none; border:1px solid var(--border); background:var(--fg); color:#000;
+      padding:12px 16px; border-radius:999px; cursor:pointer; font-weight:600;
+      transition:transform .06s ease, box-shadow .2s ease, background .2s ease, color .2s ease; user-select:none;
+    }
+    button.ghost{ background:transparent; color:var(--fg); border-color:var(--fg); }
+    button:disabled{ opacity:.55; cursor:not-allowed; }
+    button:hover:not(:disabled){ transform:translateY(-1px); }
+    button:active:not(:disabled){ transform:translateY(0); }
+
+    .hint{color:var(--muted); font-size:13px; margin-top:8px}
+    .danger{color:var(--danger)}
+    .ok{color:#6de36d}
+
+    .attrs{ width:100%; border-collapse:collapse; margin-top:6px; }
+    .attrs th,.attrs td{ border-bottom:1px solid var(--border); padding:10px 8px; text-align:left; }
+    .attrs th{font-weight:600}
+    .attrs td.score{font-weight:800}
+    .attrs .mod{opacity:.95}
+
+    .progress{ width:100%; height:10px; background:#111; border:1px solid var(--border);
+      border-radius:999px; overflow:hidden; margin-top:10px; }
+    .bar{height:100%; width:0%; background:var(--accent); transition:width .1s linear}
+
+    .grid{display:grid; gap:10px}
+    .cols-2{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      border:1px solid var(--border); padding:10px 12px; border-radius:999px; background:#121212;
+    }
+
+    .final{ border:2px dashed var(--border); padding:16px; border-radius:12px; background:rgba(255,255,255,.02); }
+    code.inline{background:#111; padding:2px 6px; border-radius:6px; border:1px solid var(--border)}
+    a.link{color:var(--fg); text-decoration:underline dotted}
+    .muted{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Shadowdark – Gerador 3d6 Down the Line</h1>
+        <div class="sub">Preto & branco • Montserrat • Offline-friendly</div>
+      </div>
+      <div class="pill"><span>🗃️</span><span id="loadState">Novo personagem</span></div>
+    </header>
+
+    <!-- Etapa 0: carregar de permalink (#hash) -->
+    <section id="loadedSection" style="display:none">
+      <h2>Resultado carregado</h2>
+      <div id="loadedSummary" class="final"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnNewFromLoaded" class="ghost">Criar novo personagem</button>
+        <button id="btnCopyLoaded">Copiar link deste personagem</button>
+        <button id="btnCopyLoadedJSON" class="ghost">Copiar .json</button>
+      </div>
+    </section>
+
+    <!-- Etapa 1: Nome -->
+    <section id="stepName">
+      <h2>1) Nome do personagem</h2>
+      <div class="row">
+        <div class="field">
+          <label for="nome" class="muted">Nome:</label>
+          <input id="nome" type="text" placeholder="Ex.: Kael, Nira, Torv..." />
+        </div>
+        <button id="btnRollAttrs" disabled>Rolar atributos (3d6)</button>
+      </div>
+      <div class="hint">Após digitar o nome, o botão será habilitado.</div>
+    </section>
+
+    <!-- Etapa 2: Atributos -->
+    <section id="stepAttrs" style="display:none">
+      <h2>Atributos</h2>
+      <div id="rolling" style="display:none">
+        <div>🎲 <strong>Rolando dados...</strong> (5s)</div>
+        <div class="progress"><div class="bar" id="rollBar"></div></div>
+      </div>
+
+      <div id="attrsResult" style="display:none">
+        <table class="attrs" id="attrsTable"></table>
+        <div class="row" style="margin-top:10px">
+          <button id="btnConfirmAttrs">Confirmar Atributos</button>
+          <button id="btnRerollAttrs" class="ghost">Rolar novamente</button>
+        </div>
+        <div class="hint">Pelo menos um atributo é &gt; 14 por regra deste gerador.</div>
+      </div>
+    </section>
+
+    <!-- Etapa 3: Raça -->
+    <section id="stepRace" style="display:none">
+      <h2>Raça</h2>
+      <div class="row">
+        <select id="raceSelect" aria-label="Escolher raça"></select>
+        <button id="btnRandRace" class="ghost">Raça aleatória</button>
+        <button id="btnConfirmRace" disabled>Confirmar Raça</button>
+      </div>
+      <div class="hint">Anões têm <strong>vantagem em PV</strong> (rola duas vezes o dado de vida e fica com o melhor).</div>
+    </section>
+
+    <!-- Etapa 4: Classe -->
+    <section id="stepClass" style="display:none">
+      <h2>Classe</h2>
+      <div class="row">
+        <select id="classSelect" aria-label="Escolher classe"></select>
+        <button id="btnRandClass" class="ghost">Classe aleatória</button>
+        <button id="btnConfirmClass" disabled>Confirmar Classe</button>
+      </div>
+    </section>
+
+    <!-- Etapa 5: Origem -->
+    <section id="stepOrigin" style="display:none">
+      <h2>Origem (baseada na classe)</h2>
+      <div id="originArea"></div>
+    </section>
+
+    <!-- Etapa 6: Pontos de Vida -->
+    <section id="stepHP" style="display:none">
+      <h2>Pontos de Vida</h2>
+      <div class="row">
+        <button id="btnRollHP">Rolar PV</button>
+        <div id="hpOut" class="pill" style="display:none"></div>
+      </div>
+      <div id="hpRolling" style="display:none">
+        <div>🎲 <strong>Rolando PV...</strong> (2s)</div>
+        <div class="progress"><div class="bar" id="hpBar"></div></div>
+      </div>
+      <div class="hint">PV = dado da classe <em>+</em> modificador de Constituição (mínimo 1).</div>
+    </section>
+
+    <!-- Etapa 7: Ouro -->
+    <section id="stepGold" style="display:none">
+      <h2>Ouro inicial</h2>
+      <div class="row">
+        <button id="btnRollGold">Rolar ouro (2d6 × 5)</button>
+        <div id="goldOut" class="pill" style="display:none"></div>
+      </div>
+      <div id="goldRolling" style="display:none">
+        <div>🎲 <strong>Rolando ouro...</strong> (2s)</div>
+        <div class="progress"><div class="bar" id="goldBar"></div></div>
+      </div>
+      <div class="hint">Resultado não pode ser rolado novamente.</div>
+    </section>
+
+    <!-- Etapa 8: Alinhamento -->
+    <section id="stepAlign" style="display:none">
+      <h2>Alinhamento</h2>
+      <div id="alignArea" class="row"></div>
+      <div class="hint">Paladino = Ordeiro • Druida = Neutro • Demais: Ordeiro/Neutro/Caótico ou Aleatório.</div>
+    </section>
+
+    <!-- Etapa 8.25: Divindade -->
+    <section id="stepDeity" style="display:none">
+      <h2>Divindade</h2>
+      <div id="deityArea"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnConfirmDeity" disabled>Confirmar Divindade</button>
+      </div>
+      <div class="hint">
+        Se for <strong>Druida</strong>, a divindade é automaticamente <strong>Verdana</strong>.<br>
+        Se for <strong>Paladino</strong>, a divindade é automaticamente <strong>Sto. Caledros</strong>.
+      </div>
+    </section>
+
+    <!-- Etapa 8.5: Línguas -->
+    <section id="stepLang" style="display:none">
+      <h2>Línguas</h2>
+      <div id="langArea"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnConfirmLangs" disabled>Confirmar Línguas</button>
+      </div>
+      <div class="hint">
+        Concedidas por Raça/Classe/Alinhamento não podem ser removidas. Escolhas não duplicam línguas já adquiridas.
+      </div>
+    </section>
+
+    <!-- Etapa 9: Final -->
+    <section id="stepFinal" style="display:none">
+      <h2>Resultado final</h2>
+      <div id="finalOut" class="final"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnCopyLink">Copiar link</button>
+        <button id="btnReset" class="ghost">Recomeçar</button>
+      </div>
+      <div class="hint">O link usa o <code class="inline">#hash</code> da URL, então funciona mesmo abrindo este arquivo localmente.</div>
+    </section>
+
+  </div>
+
+  <!-- Etapa Origem -->
+  <script src="origens.js"></script>
+
+  <!-- Divindades -->
+  <script src="deities.js"></script>
+
+  <!-- ======= LÍNGUAS (embutido; sem Druídico nas listas comuns/raras) ======= -->
+  <script>
+    (function(){
+      const COMMON_LANGS = ["Comum","Anânico","Élfico","Gigantês","Gnômico","Goblínico","Merês","Reptiliano","Silvestre","Tânico","Órquico"];
+      const RARE_LANGS   = ["Celestial","Diabólico","Dracônico","Primordial"]; // sem "Druídico" aqui
+
+      const RACE_BASE = {
+        "Anão":       { granted:["Comum","Anânico"] },
+        "Elfo":       { granted:["Comum","Élfico"] },
+        "Gnomo":      { granted:["Comum","Gnômico"] },
+        "Goblin":     { granted:["Comum","Goblínico"] },
+        "Humano":     { granted:["Comum"],           bonus:{common:1} },
+        "Meio-Elfo":  { granted:["Comum","Élfico"],  bonus:{common:1} },
+        "Meio-Orc":   { granted:["Comum","Órquico"] },
+        "Pequenino":  { granted:["Comum"] }
+      };
+
+      const CLASS_SPEC = {
+        "Assassino":  { bonus:{common:1} },
+        "Bárbaro":    {},
+        "Bardo":      { bonus:{common:4, rare:1} },
+        "Bruxo":      { pickOne:["Diabólico","Primordial","Silvestre"] },
+        "Caçador":    { pickOneOrNone:["Celestial","Merês","Tânico","Diabólico","Dracônico","Primordial","Silvestre","Gigantês"] },
+        "Druida":     { grant:["Druídico","Silvestre"] },
+        "Cavaleiro":  {},
+        "Explorador": { bonus:{common:2} },
+        "Feiticeiro": { byAlignment:{ "Ordeiro":"Celestial","Neutro":"Primordial","Caótico":"Diabólico" } },
+        "Guerreiro":  {},
+        "Mago":       { bonus:{common:2, rare:2} },
+        "Malandro":   {},
+        "Pactário":   { pickOne:["Celestial","Diabólico","Dracônico","Primordial","Silvestre"] },
+        "Paladino":   { pickOne:["Celestial","Diabólico"] },
+        "Patrulheiro":{},
+        "Sacerdote":  { pickOne:["Celestial","Diabólico","Primordial"] }
+      };
+
+      function uniq(arr){ return Array.from(new Set(arr)); }
+      function without(arr, rm){ const s = new Set(rm); return arr.filter(x=>!s.has(x)); }
+
+      function computeLanguagePools({race, cls, alignment}){
+        const raceSpec  = RACE_BASE[race]  || {granted:[]};
+        const classSpec = CLASS_SPEC[cls]   || {};
+
+        let granted = [...(raceSpec.granted||[])];
+        if (classSpec.grant) granted = granted.concat(classSpec.grant);
+        if (classSpec.byAlignment && classSpec.byAlignment[alignment]) granted.push(classSpec.byAlignment[alignment]);
+        granted = uniq(granted);
+
+        const baseCommon = without(COMMON_LANGS, granted);
+        const baseRare   = without(RARE_LANGS,   granted);
+
+        const pickCommon = (raceSpec.bonus?.common||0) + (classSpec.bonus?.common||0);
+        const pickRare   = (classSpec.bonus?.rare||0);
+
+        const optionalSets = [];
+        if (Array.isArray(classSpec.pickOne) && classSpec.pickOne.length){
+          optionalSets.push({ type:"one-of", pool: without(classSpec.pickOne, granted) });
+        }
+        if (Array.isArray(classSpec.pickOneOrNone) && classSpec.pickOneOrNone.length){
+          optionalSets.push({ type:"one-of-or-none", pool: without(classSpec.pickOneOrNone, granted) });
+        }
+
+        return {
+          granted,
+          pools: { common: baseCommon, rare: baseRare },
+          pickCommon, pickRare,
+          optionalSets
+        };
+      }
+
+      function applyChoices(langState, choices){
+        const out = new Set(langState.granted);
+
+        (choices.common||[]).forEach(l => { if (langState.pools.common.includes(l)) out.add(l); });
+        (choices.rare||[]).forEach(l   => { if (langState.pools.rare.includes(l))   out.add(l); });
+
+        (choices.optional||[]).forEach((l, i)=>{
+          if (!l) return;
+          const spec = langState.optionalSets?.[i];
+          if (!spec) return;
+          if (spec.pool.includes(l)) out.add(l);
+        });
+
+        return Array.from(out);
+      }
+
+      window.langs = { COMMON_LANGS, RARE_LANGS, RACE_BASE, CLASS_SPEC, computeLanguagePools, applyChoices };
+    })();
+  </script>
+  <!-- ======= /LÍNGUAS ======= -->
+
+  <!-- 👇 Biblioteca para compressão do #hash -->
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+
+  <script>
+    // ========= Dados base =========
+    const ATTRS = ["Força","Destreza","Constituição","Inteligência","Sabedoria","Carisma"];
+    const RACES = ["Anão","Elfo","Gnomo","Goblin","Humano","Meio-Elfo","Meio-Orc","Pequenino"];
+    const CLASS_DICE = {
+      "Assassino":6,"Bárbaro":8,"Bardo":6,"Bruxo":4,"Caçador":6,"Cavaleiro":8,
+      "Druida":6,"Explorador":6,"Feiticeiro":6,"Guerreiro":8,"Mago":4,"Malandro":6,
+      "Pactário":6,"Paladino":8,"Patrulheiro":8,"Sacerdote":6
+    };
+    const CLASSES = Object.keys(CLASS_DICE);
+
+    // ========= Utilitários =========
+    const $ = sel => document.querySelector(sel);
+    const el = (tag, props={}, ...children) => {
+      const e = document.createElement(tag);
+      Object.entries(props).forEach(([k,v])=>{
+        if(k==="class") e.className=v;
+        else if(k==="html") e.innerHTML=v;
+        else if(k.startsWith("on") && typeof v==="function") e.addEventListener(k.substring(2), v);
+        else e.setAttribute(k, v);
+      });
+      children.forEach(c => e.append(c));
+      return e;
+    };
+
+    const randInt = (min, max) => Math.floor(Math.random()*(max-min+1))+min;
+    const roll = (n, sides) => { let total=0, rolls=[]; for(let i=0;i<n;i++){ const r=randInt(1,sides); rolls.push(r); total+=r; } return { total, rolls }; };
+    const roll3d6 = () => roll(3,6).total;
+
+    const modFromScore = s => { if (s<=3) return -4; if (s<=5) return -3; if (s<=7) return -2; if (s<=9) return -1; if (s<=11) return 0; if (s<=13) return 1; if (s<=15) return 2; if (s<=17) return 3; return 4; };
+    const prettyMod = m => (m>=0?`+${m}`:`${m}`);
+
+    // ========= NOVO: compactação do hash (sem fallback p/ links antigos) =========
+    // Geramos um hash <= 500 caracteres (contando a URL inteira, base + '#' + hash).
+    // Se o objeto completo ultrapassar o limite, reduzimos para um "payload leve".
+    function makeLitePayload(obj, level=1){
+      // Converte languages para array (reduz tamanho melhor que string longa e melhora compressão)
+      let langArr = [];
+      if (Array.isArray(obj.languages)) langArr = obj.languages.slice();
+      else if (typeof obj.languages === "string")
+        langArr = obj.languages.split(",").map(s=>s.trim()).filter(Boolean);
+
+      const base = {
+        __v: level===1 ? "s1" : "s2",
+        n: obj.name,
+        t: obj.stats,           // STR/DEX/...
+        a: obj.ancestry,
+        c: obj.class,
+        b: obj.background,
+        l: obj.alignment,
+        d: obj.deity,
+        h: obj.maxHitPoints,
+        g: obj.gold,
+        L: langArr
+      };
+
+      if (level>=2){
+        // versão ainda mais enxuta: remove background; limita línguas (corta no decode se vier vazia)
+        delete base.b;
+      }
+      return base;
+    }
+
+    function expandLitePayload(p){
+      // Reconstrói um objeto no formato "completo" esperado pela UI de leitura
+      const languagesStr = Array.isArray(p.L) ? p.L.join(", ") : (p.L || "");
+      return {
+        name: p.n || "",
+        stats: p.t || {},
+        ancestry: p.a || "",
+        class: p.c || "",
+        background: p.b || "",
+        alignment: p.l || "",
+        deity: p.d || "",
+        maxHitPoints: p.h ?? 1,
+        gold: p.g ?? 0,
+        languages: languagesStr,
+        created_at: new Date().toISOString()
+      };
+    }
+
+    const encodeObjToHash = (obj) => {
+      const baseUrl = location.href.split("#")[0];
+      const MAX_URL = 500;
+      const maxHashLen = Math.max(1, MAX_URL - baseUrl.length - 1); // - '#'
+
+      const tryEnc = (o) => LZString.compressToEncodedURIComponent(JSON.stringify(o));
+
+      // 1) tenta objeto completo
+      let enc = tryEnc(obj);
+      if (enc.length <= maxHashLen) return enc;
+
+      // 2) payload leve nível 1
+      enc = tryEnc(makeLitePayload(obj, 1));
+      if (enc.length <= maxHashLen) return enc;
+
+      // 3) payload leve nível 2 (mais agressivo)
+      let lite2 = makeLitePayload(obj, 2);
+      enc = tryEnc(lite2);
+      if (enc.length <= maxHashLen) return enc;
+
+      // 4) último recurso: reduzir lista de línguas até caber
+      if (Array.isArray(lite2.L)){
+        let L = lite2.L.slice();
+        while (enc.length > maxHashLen && L.length > 0){
+          L.pop();
+          lite2.L = L;
+          enc = tryEnc(lite2);
+        }
+      }
+      // 5) se ainda não coube, cortar nome
+      if (enc.length > maxHashLen && typeof lite2.n === "string"){
+        lite2.n = lite2.n.slice(0, 24);
+        enc = tryEnc(lite2);
+      }
+
+      return enc.slice(0, maxHashLen); // garantia dura de tamanho (raro precisar)
+    };
+
+    const decodeHashToObj = (str) => {
+      try{
+        const json = LZString.decompressFromEncodedURIComponent(str);
+        const obj = JSON.parse(json);
+        if (obj && (obj.__v === "s1" || obj.__v === "s2")){
+          return expandLitePayload(obj);
+        }
+        return obj;
+      } catch(e){
+        return null;
+      }
+    };
+
+    // ========= Estado =========
+    const state = {
+      name:"", attrs:null, mods:null, race:null, cls:null, origem:null,
+      hp:null, hpDetail:null, gold:null, align:null, langs:null,
+      deity:null, hpBaseRoll:null
+    };
+    const pending = { race:null, cls:null };
+    let attrsLocked = false;
+
+    // ========= UI Inicial =========
+    const raceSel = $("#raceSelect");
+    const classSel = $("#classSelect");
+    const btnConfirmRace = $("#btnConfirmRace");
+    const btnConfirmClass = $("#btnConfirmClass");
+
+    const racePlaceholder = el("option",{value:"", html:"Selecionar...", selected:true});
+    const classPlaceholder = el("option",{value:"", html:"Selecionar...", selected:true});
+    raceSel.append(racePlaceholder);
+    classSel.append(classPlaceholder);
+
+    RACES.forEach(r => raceSel.append(el("option", {value:r, html:r})));
+    CLASSES.forEach(c => classSel.append(el("option", {value:c, html:c})));
+
+    const nomeInput = $("#nome");
+    const btnRollAttrs = $("#btnRollAttrs");
+    const btnConfirmAttrs = $("#btnConfirmAttrs");
+    const btnRerollAttrs = $("#btnRerollAttrs");
+
+    nomeInput.addEventListener("input", ()=>{
+      state.name = nomeInput.value.trim();
+      btnRollAttrs.disabled = state.name.length === 0;
+    });
+
+    // ========= Helpers para carregar de permalink =========
+    function normalizeForView(obj){
+      if (obj && obj.stats && obj.name){
+        const mapAttr = {
+          "Força":"STR", "Destreza":"DEX", "Constituição":"CON",
+          "Inteligência":"INT", "Sabedoria":"WIS", "Carisma":"CHA"
+        };
+        const atributos = {};
+        for (const [pt,en] of Object.entries(mapAttr)){
+          const v = obj.stats?.[en] ?? 10;
+          let m;
+          if (v<=3) m=-4; else if (v<=5) m=-3; else if (v<=7) m=-2; else if (v<=9) m=-1;
+          else if (v<=11) m=0; else if (v<=13) m=1; else if (v<=15) m=2; else if (v<=17) m=3; else m=4;
+          atributos[pt] = { valor:v, mod:m };
+        }
+        let linguas = obj.languages;
+        if (typeof linguas === "string") linguas = linguas.split(",").map(s=>s.trim()).filter(Boolean);
+        if (!Array.isArray(linguas)) linguas = [];
+
+        return {
+          nome: obj.name || "—",
+          raca: obj.ancestry || "—",
+          classe: obj.class || "—",
+          origem: obj.background || "—",
+          origem_desc: "",
+          alinhamento: obj.alignment || "—",
+          divindade: obj.deity || "—",
+          linguas,
+          atributos,
+          pv: obj.maxHitPoints ?? "—",
+          pv_info: "",
+          ouro: obj.gold ?? 0,
+          criado_em: "" + (obj.created_at || "")
+        };
+      }
+      return obj;
+    }
+
+    function hideCreationUI(){
+      const ids = ["stepName","stepAttrs","stepRace","stepClass","stepOrigin","stepHP","stepGold","stepAlign","stepDeity","stepLang","stepFinal"];
+      ids.forEach(id => { const s = document.getElementById(id); if (s) s.style.display = "none"; });
+    }
+
+    // Carregar de permalink
+    let __loadedRawObj = null; // mantém para "Copiar .json"
+    (function tryLoadFromHash(){
+      const hash = location.hash.startsWith("#") ? location.hash.slice(1) : "";
+      if(!hash) return;
+      const obj = decodeHashToObj(hash);
+      if(!obj) return;
+
+      __loadedRawObj = obj; // guarda o JSON bruto do hash
+
+      $("#loadState").textContent = "Personagem carregado";
+      $("#loadedSection").style.display = "";
+      const viewObj = normalizeForView(obj);
+      if (viewObj){
+        renderFinal(viewObj, $("#loadedSummary"));
+        // esconde a UI de criação quando vem de link
+        hideCreationUI();
+      } else {
+        $("#loadedSummary").innerHTML = "<em class='muted'>Não foi possível ler os dados do personagem.</em>";
+      }
+    })();
+
+    $("#btnNewFromLoaded")?.addEventListener("click", ()=>{ location.hash=""; location.reload(); });
+    $("#btnCopyLoaded")?.addEventListener("click", ()=>{ navigator.clipboard.writeText(location.href).then(()=> alert("Link copiado!")); });
+    $("#btnCopyLoadedJSON")?.addEventListener("click", ()=>{
+      if(!__loadedRawObj){ alert("Nenhum JSON carregado."); return; }
+      const pretty = JSON.stringify(__loadedRawObj, null, 2);
+      navigator.clipboard.writeText(pretty).then(()=> alert(".json copiado!"));
+    });
+
+    // ========= Atributos =========
+    const btnRerollAttrs = $("#btnRerollAttrs");
+    btnRollAttrs.addEventListener("click", ()=>{
+      $("#stepAttrs").style.display = "";
+      $("#rolling").style.display = "";
+      $("#attrsResult").style.display = "none";
+      attrsLocked = false;
+      btnRerollAttrs.disabled = false;
+      btnConfirmAttrs.disabled = false;
+
+      const bar = $("#rollBar");
+      let elapsed = 0, total=500, tick=100;
+      bar.style.width = "0%";
+      const it = setInterval(()=>{
+        elapsed += tick;
+        bar.style.width = Math.min(100, Math.floor(elapsed/total*100))+"%";
+        if(elapsed>=total){
+          clearInterval(it);
+          let scores;
+          do { scores = ATTRS.map(_=> roll3d6()); }
+          while (!scores.some(s => s > 14));
+          const mods = scores.map(modFromScore);
+          state.attrs = scores; state.mods = mods;
+          renderAttrs(scores, mods);
+          $("#rolling").style.display = "none";
+          $("#attrsResult").style.display = "";
+        }
+      }, tick);
+    });
+
+    btnRerollAttrs.addEventListener("click", ()=>{
+      if (attrsLocked) return;
+      $("#rolling").style.display = "";
+      $("#attrsResult").style.display = "none";
+      const bar = $("#rollBar");
+      let elapsed = 0, total=5000, tick=100;
+      bar.style.width = "0%";
+      const it = setInterval(()=>{
+        elapsed += tick;
+        bar.style.width = Math.min(100, Math.floor(elapsed/total*100))+"%";
+        if(elapsed>=total){
+          clearInterval(it);
+          let scores;
+          do { scores = ATTRS.map(_=> roll3d6()); }
+          while (!scores.some(s => s > 14));
+          const mods = scores.map(modFromScore);
+          state.attrs = scores; state.mods = mods;
+          renderAttrs(scores, mods);
+          $("#rolling").style.display = "none";
+          $("#attrsResult").style.display = "";
+          attrsLocked = false; btnRerollAttrs.disabled = false; btnConfirmAttrs.disabled = false;
+        }
+      }, tick);
+    });
+
+    btnConfirmAttrs.addEventListener("click", ()=>{
+      attrsLocked = true;
+      btnRerollAttrs.disabled = true;
+      btnConfirmAttrs.disabled = true;
+      btnRollAttrs.disabled = true;
+      $("#stepRace").style.display = "";
+      $("#stepRace").scrollIntoView({behavior:"smooth", block:"start"});
+    });
+
+    function renderAttrs(scores, mods){
+      const table = $("#attrsTable"); table.innerHTML = "";
+      table.append( el("tr",{}, el("th",{html:"Atributo"}), el("th",{html:"Valor"}), el("th",{html:"Mod"})) );
+      ATTRS.forEach((a,i)=>{
+        table.append( el("tr",{},
+          el("td",{html:a}),
+          el("td",{class:"score", html:String(scores[i])}),
+          el("td",{class:"mod",   html: prettyMod(mods[i])})
+        ));
+      });
+    }
+
+    // ========= Raça =========
+    const btnRandRace = $("#btnRandRace");
+    const raceSel = $("#raceSelect");
+    const classSel = $("#classSelect");
+    const btnConfirmRace = $("#btnConfirmRace");
+    btnRandRace.addEventListener("click", ()=>{
+      const r = RACES[randInt(0,RACES.length-1)];
+      raceSel.value = r; racePlaceholder.disabled = true;
+      pending.race = r; btnConfirmRace.disabled = false;
+    });
+    raceSel.addEventListener("change", e => {
+      const val = e.target.value;
+      pending.race = val || null;
+      btnConfirmRace.disabled = !pending.race;
+    });
+    btnConfirmRace.addEventListener("click", ()=>{
+      if(!pending.race) return;
+      state.race = pending.race;
+      raceSel.disabled = true;
+      btnRandRace.disabled = true;
+      btnConfirmRace.disabled = true;
+      $("#stepClass").style.display = "";
+      $("#stepClass").scrollIntoView({behavior:"smooth", block:"start"});
+    });
+
+    // ========= Classe =========
+    const btnRandClass = $("#btnRandClass");
+    const btnConfirmClass = $("#btnConfirmClass");
+    btnRandClass.addEventListener("click", ()=>{
+      const c = CLASSES[randInt(0,CLASSES.length-1)];
+      classSel.value = c; classPlaceholder.disabled = true;
+      pending.cls = c; btnConfirmClass.disabled = false;
+    });
+    classSel.addEventListener("change", e => {
+      const val = e.target.value;
+      pending.cls = val || null;
+      btnConfirmClass.disabled = !pending.cls;
+    });
+    btnConfirmClass.addEventListener("click", ()=>{
+      if(!pending.cls) return;
+      state.cls = pending.cls;
+      state.origem = null;
+      classSel.disabled = true;
+      btnRandClass.disabled = true;
+      btnConfirmClass.disabled = true;
+
+      $("#stepOrigin").style.display = "";
+      $("#stepHP").style.display = "none";
+      $("#stepGold").style.display = "none";
+      $("#stepAlign").style.display = "none";
+      $("#stepFinal").style.display = "none";
+      $("#hpOut").style.display="none"; $("#btnRollHP").disabled=false;
+      $("#goldOut").style.display="none"; $("#btnRollGold").disabled=false;
+
+      attachOriginStep(state, () => {
+        $("#stepHP").style.display = "";
+        $("#stepHP").scrollIntoView({behavior:"smooth", block:"start"});
+        state.hp = null; $("#hpOut").style.display="none"; $("#btnRollHP").disabled=false;
+        state.gold = null; $("#goldOut").style.display="none"; $("#btnRollGold").disabled=false;
+        state.align = null; $("#stepAlign").style.display="none";
+        $("#stepFinal").style.display="none";
+      });
+    });
+
+	// ========= PV =========
+	$("#btnRollHP").addEventListener("click", ()=>{
+	  if(!state.cls) return;
+	  $("#hpRolling").style.display = "";
+	  const bar = $("#hpBar");
+	  let elapsed = 0, total=2000, tick=100;
+	  bar.style.width = "0%";
+	  const it = setInterval(()=>{
+		elapsed += tick;
+		bar.style.width = Math.min(100, Math.floor(elapsed/total*100))+"%";
+		if(elapsed>=total){
+		  clearInterval(it);
+
+		  const sides = CLASS_DICE[state.cls];
+		  const conMod = state.mods[ ATTRS.indexOf("Constituição") ] || 0;
+
+		  let detail=""; let base;
+		  if(state.race === "Anão"){
+			const r1 = roll(1, sides).total;
+			const r2 = roll(1, sides).total;
+			base = Math.max(r1, r2);
+			detail = `(${r1} e ${r2} → vantagem = ${base})`;
+		  } else {
+			base = roll(1, sides).total;
+			detail = `(${base})`;
+		  }
+
+		  const bonus = conMod;
+		  const hp = Math.max(1, base + bonus);
+
+		  const bonusStr = bonus === 0 ? "" : ` + MOD CON ${bonus}`;
+
+		  state.hpBaseRoll = base;
+		  state.hp = hp;
+		  state.hpDetail = `${state.cls} d${sides} ${detail}${bonusStr}`;
+
+		  $("#hpOut").style.display = "";
+		  $("#hpOut").textContent = `PV: ${hp}  —  ${state.hpDetail}`;
+		  $("#btnRollHP").disabled = true;
+
+		  $("#hpRolling").style.display = "none";
+
+		  $("#stepGold").style.display = "";
+		  $("#stepGold").scrollIntoView({behavior:"smooth", block:"start"});
+		}
+	  }, tick);
+	});
+
+    // ========= Ouro =========
+    $("#btnRollGold").addEventListener("click", ()=>{
+      $("#goldRolling").style.display = "";
+      const bar = $("#goldBar");
+      let elapsed = 0, total=2000, tick=100;
+      bar.style.width = "0%";
+      const it = setInterval(()=>{
+        elapsed += tick;
+        bar.style.width = Math.min(100, Math.floor(elapsed/total*100))+"%";
+        if(elapsed>=total){
+          clearInterval(it);
+          const r = roll(2,6);
+          const gold = r.total * 5;
+          state.gold = gold;
+          $("#goldOut").style.display = "";
+          $("#goldOut").textContent = `Ouro inicial: ${gold} PO (2d6=${r.rolls.join("+")} ⇒ ${r.total} × 5)`;
+          $("#btnRollGold").disabled = true;
+          $("#goldRolling").style.display = "none";
+          showAlignmentStep();
+        }
+      }, tick);
+    });
+
+	// ========= Alinhamento =========
+	function showAlignmentStep(){
+	  $("#stepAlign").style.display = "";
+	  const area = $("#alignArea");
+	  area.innerHTML = "";
+
+	  const forced = (state.cls==="Paladino") ? "Ordeiro"
+					: (state.cls==="Druida")   ? "Neutro"
+					: null;
+
+	  if (state.alignLocked) {
+		const info = forced
+		  ? `Alinhamento definido pela classe: <strong>${state.align}</strong>`
+		  : `Alinhamento confirmado: <strong>${state.align || "—"}</strong>`;
+		area.append(el("div",{class:"pill", html:info}));
+		const btn = el("button",{html:"Prosseguir para Divindades"});
+		btn.addEventListener("click", goToDeity);
+		area.append(btn);
+		$("#stepAlign").scrollIntoView({behavior:"smooth", block:"start"});
+		return;
+	  }
+
+	  if (forced){
+		state.align = forced;
+		area.append(el("div",{class:"pill", html:`Alinhamento definido pela classe: <strong>${forced}</strong>`}));
+		const btn = el("button",{html:"Confirmar Alinhamento"});
+		btn.addEventListener("click", ()=>{
+		  state.alignLocked = true;
+		  btn.disabled = true;
+		  goToDeity();
+		});
+		area.append(btn);
+	  } else {
+		const select = el("select",{id:"alignSelect", "aria-label":"Escolher alinhamento"},
+		  el("option",{value:"", html:"-- Escolha --"}),
+		  el("option",{value:"Ordeiro", html:"Ordeiro"}),
+		  el("option",{value:"Neutro",  html:"Neutro"}),
+		  el("option",{value:"Caótico", html:"Caótico"})
+		);
+		const btnRand = el("button",{class:"ghost", html:"Aleatório"});
+		const btnFin  = el("button",{html:"Confirmar Alinhamento", disabled:true});
+
+		if (state.align) {
+		  select.value = state.align;
+		  btnFin.disabled = !select.value;
+		}
+
+		const validate = ()=>{
+		  const ok = select.selectedIndex > 0 && select.value.trim() !== "";
+		  btnFin.disabled = !ok;
+		};
+
+		select.addEventListener("change", ()=>{
+		  state.align = select.value || null;
+		  validate();
+		});
+
+		btnRand.addEventListener("click", ()=>{
+		  const opts = ["Ordeiro","Neutro","Caótico"];
+		  state.align = opts[randInt(0,2)];
+		  select.value = state.align;
+		  validate();
+		});
+
+		btnFin.addEventListener("click", ()=>{
+		  if (!state.align) return;
+		  state.alignLocked = true;
+		  select.disabled = true;
+		  btnRand.disabled = true;
+		  btnFin.disabled = true;
+		  goToDeity();
+		});
+
+		area.append(select, btnRand, btnFin);
+	  }
+
+	  $("#stepAlign").scrollIntoView({behavior:"smooth", block:"start"});
+	}
+
+	// ========= Divindades =========
+	function goToDeity(){
+	  if (!state.cls || !state.align){
+		alert("Defina Classe e Alinhamento antes de escolher uma divindade.");
+		return;
+	  }
+	  if (!window.deities || !window.deities.computeDeityOptions){
+		alert("Módulo de divindades não carregado. Verifique o arquivo deities.js.");
+		return;
+	  }
+
+	  const tpl = document.getElementById("btnConfirmDeity");
+	  if (tpl) tpl.remove();
+
+	  const { auto, options } = window.deities.computeDeityOptions({ cls: state.cls, alignment: state.align });
+
+	  $("#stepDeity").style.display = "";
+	  const area = $("#deityArea");
+	  area.innerHTML = "";
+
+	  if (state.deityLocked && state.deity){
+		const groups = window.deities?.DEITIES || {};
+		const all = Object.values(groups).flat();
+		const info = all.find(d => d.name === state.deity);
+
+		const row = el("div",{class:"row"});
+		row.append(
+		  el("div",{ class:"pill", html:`Divindade confirmada: <strong>${state.deity}</strong>` }),
+		  el("button",{ html:"Prosseguir para Línguas", onclick: goToLanguages })
+		);
+		area.append(row);
+
+		area.append(el("div",{ class:"final", html:`<div><strong>${state.deity}</strong></div><div class="muted">${info?.hint || "—"}</div>` }));
+		$("#stepDeity").scrollIntoView({behavior:"smooth", block:"start"});
+		return;
+	  }
+
+	  if (auto){
+		state.deity = auto;
+
+		const groups = window.deities?.DEITIES || {};
+		const all = Object.values(groups).flat();
+		const info = all.find(d => d.name === auto);
+
+		const row = el("div",{class:"row"});
+		const pill = el("div",{ class:"pill", html:`Divindade definida pela classe: <strong>${auto}</strong>` });
+		const btnConfirm = el("button", { html:"Confirmar Divindade" });
+		btnConfirm.addEventListener("click", ()=>{
+		  state.deityLocked = true;
+		  btnConfirm.disabled = true;
+		  goToLanguages();
+		});
+		row.append(pill, btnConfirm);
+		area.append(row);
+
+		area.append(
+		  el("div",{ class:"final", html:`<div><strong>${auto}</strong></div><div class="muted">${info?.hint || "—"}</div>` })
+		);
+
+		$("#stepDeity").scrollIntoView({behavior:"smooth", block:"start"});
+		return;
+	  }
+
+	  renderDeities(options);
+	  $("#stepDeity").scrollIntoView({behavior:"smooth", block:"start"});
+	}
+
+	function renderDeities(options){
+	  const area = $("#deityArea");
+	  area.innerHTML = "";
+
+	  if (!options || !options.length){
+		area.append(el("div",{class:"pill", html:"Nenhuma opção disponível para este alinhamento."}));
+		return;
+	  }
+
+	  const row = el("div", { class: "row" });
+
+	  const fieldWrap = el("label", { class: "field" });
+	  fieldWrap.append(document.createTextNode("Divindade:"));
+
+	  const sel = el("select", { id:"deitySelect", "aria-label":"Escolher divindade" });
+	  sel.append(new Option("-- Escolha --",""));
+	  options.forEach(d => {
+		const opt = new Option(d.name, d.name);
+		opt.title = d.hint || "";
+		sel.append(opt);
+	  });
+	  fieldWrap.append(sel);
+
+	  const btnRand = el("button", { class:"ghost", html:"Aleatório" });
+	  const btnConfirm = el("button", { id:"btnConfirmDeity", html:"Confirmar Divindade", disabled:true });
+
+	  row.append(fieldWrap, btnRand, btnConfirm);
+	  area.append(row);
+
+	  const descBox = el("div", {
+		class:"final",
+		id:"deityDesc",
+		html:"<em class='muted'>Selecione uma divindade para ver a descrição.</em>"
+	  });
+	  area.append(descBox);
+
+	  const byName = (name) => options.find(o => o.name === name);
+	  const isValid = () => sel.selectedIndex > 0 && String(sel.value).trim() !== "";
+
+	  const updateDesc = () => {
+		const pick = isValid() ? byName(sel.value) : null;
+		descBox.innerHTML = pick
+		  ? `<div><strong>${pick.name}</strong></div><div class="muted">${pick.hint || "—"}</div>`
+		  : `<em class="muted">Selecione uma divindade para ver a descrição.</em>`;
+		btnConfirm.disabled = !isValid();
+	  };
+
+	  sel.addEventListener("change", () => {
+		if (!isValid()) state.deity = null;
+		updateDesc();
+	  });
+
+	  btnRand.addEventListener("click", ()=>{
+		const idx = 1 + Math.floor(Math.random() * options.length);
+		sel.selectedIndex = idx;
+		updateDesc();
+	  });
+
+	  sel.selectedIndex = 0;
+	  updateDesc();
+
+	  btnConfirm.addEventListener("click", ()=>{
+		if (!isValid()) return;
+		state.deity = sel.value;
+		state.deityLocked = true;
+		sel.disabled = true;
+		btnRand.disabled = true;
+		btnConfirm.disabled = true;
+		goToLanguages();
+	  });
+	}
+
+    // ========= Línguas =========
+    function goToLanguages(){
+      if (!state.race || !state.cls || !state.align){
+        alert("Defina Raça, Classe e Alinhamento antes de escolher línguas.");
+        return;
+      }
+      const langState = window.langs.computeLanguagePools({ race: state.race, cls: state.cls, alignment: state.align });
+      state.langs = langState;
+
+      $("#stepLang").style.display = "";
+      renderLanguages(langState);
+      $("#stepLang").scrollIntoView({behavior:"smooth", block:"start"});
+    }
+
+    function renderLanguages(langState){
+      const area = $("#langArea");
+      area.innerHTML = "";
+
+      const grantedEl = el("div",{class:"pill", html:`Concedidas: <strong>${(langState.granted.length? langState.granted.join(", ") : "—")}</strong>`});
+      area.append(grantedEl);
+
+      const makeSelects = (label, pool, count, name) => {
+        if (count<=0) return [];
+        const arr = [];
+        for(let i=0;i<count;i++){
+          const wrap = el("label",{class:"field"});
+          wrap.append( document.createTextNode(`${label} #${i+1}:`) );
+          const sel = el("select",{name});
+          sel.append(new Option("— escolher —",""));
+          pool.forEach(l => sel.append(new Option(l,l)));
+          wrap.append(sel);
+          area.append(wrap);
+          arr.push(sel);
+        }
+        return arr;
+      };
+
+      const commonSelects = makeSelects("Língua Comum", langState.pools.common, langState.pickCommon, "langCommon");
+      const rareSelects   = makeSelects("Língua Rara",  langState.pools.rare,   langState.pickRare,   "langRare");
+
+      const optSelects = [];
+      (langState.optionalSets || []).forEach((opt, idx) => {
+        if (opt.type === "one-of" || opt.type === "one-of-or-none"){
+          const wrap = el("label",{class:"field"});
+          wrap.append( document.createTextNode(`Escolha opcional #${idx+1}:`) );
+          const sel = el("select",{name:`opt${idx}`});
+          sel.append(new Option(opt.type==="one-of-or-none" ? "— nenhuma —" : "— escolher —",""));
+          opt.pool.forEach(l => sel.append(new Option(l,l)));
+          wrap.append(sel);
+          area.append(wrap);
+          optSelects.push(sel);
+        }
+      });
+
+      const btn = $("#btnConfirmLangs");
+      const validate = ()=>{ btn.disabled = false; };
+      [...commonSelects, ...rareSelects, ...optSelects].forEach(s => s && s.addEventListener("change", validate));
+      validate();
+
+      btn.onclick = ()=>{
+        const commons = commonSelects.map(s => s.value).filter(Boolean);
+        const rares   = rareSelects.map(s => s.value).filter(Boolean);
+        const optionals = optSelects.map(s => s.value || null);
+
+        const final = window.langs.applyChoices(langState, { common: commons, rare: rares, optional: optionals });
+        state.langsFinal = final;
+        finalize();
+      };
+    }
+
+    // ========= Finalizar (gera objeto de export e ajusta UI) =========
+    function finalize(){
+      const stats = (() => {
+        const by = Object.fromEntries( ATTRS.map((a,i)=>[a, {valor: state.attrs[i], mod: state.mods[i]}]) );
+        return {
+          STR: by["Força"]?.valor ?? 10,
+          DEX: by["Destreza"]?.valor ?? 10,
+          CON: by["Constituição"]?.valor ?? 10,
+          INT: by["Inteligência"]?.valor ?? 10,
+          WIS: by["Sabedoria"]?.valor ?? 10,
+          CHA: by["Carisma"]?.valor ?? 10
+        };
+      })();
+
+      const name = state.name || "Aventureiro";
+      const ancestry = state.race || "";
+      const cls      = state.cls  || "";
+      const align    = state.align || "";
+      const deity    = state.deity || "";
+
+      const langsFinal = state.langsFinal || (state.langs ? state.langs.granted : []);
+      const languagesStr = (langsFinal || []).join(", ");
+
+      const background = state.origem?.titulo || "";
+      const title = "Aventureiro";
+      const level = 0;
+
+      const hpRoll  = Number.isFinite(state.hpBaseRoll) ? state.hpBaseRoll : 0;
+      const stoutHP = 0;
+
+      // EXPORTADOR .JSON — mantido como estava
+      const exportObj = {
+        name,
+        stats: {...stats},
+        rolledStats: {...stats},
+        ancestry,
+        class: cls,
+        level,
+        levels: [
+          {
+            level,
+            talentRolledDesc: "",
+            talentRolledName: "",
+            Rolled12TalentOrTwoStatPoints: "",
+            Rolled12ChosenTalentDesc: "",
+            Rolled12ChosenTalentName: "",
+            HitPointRoll: hpRoll,
+            stoutHitPointRoll: stoutHP
+          }
+        ],
+        XP: 0,
+        ambitionTalentLevel: {
+          level: 1,
+          talentRolledDesc: "",
+          talentRolledName: "",
+          Rolled12TalentOrTwoStatPoints: "",
+          Rolled12ChosenTalentDesc: "",
+          Rolled12ChosenTalentName: "",
+          HitPointRoll: 0,
+          stoutHitPointRoll: 0
+        },
+        title,
+        alignment: align,
+        background,
+        deity,
+        maxHitPoints: state.hp ?? 1,
+        armorClass: 10,
+        gearSlotsTotal: 12,
+        gearSlotsUsed: 0,
+        bonuses: [],
+        goldRolled: state.gold ?? 0,
+        gold: state.gold ?? 0,
+        silver: 0,
+        copper: 0,
+        gear: [],
+        treasures: [],
+        magicItems: [],
+        attacks: [],
+        ledger: state.gold != null ? [
+          {
+            goldChange: state.gold,
+            silverChange: 0,
+            copperChange: 0,
+            desc: "Ouro inicial",
+            notes: ""
+          }
+        ] : [],
+        spellsKnown: "None",
+        languages: languagesStr,
+        creationMethod: "Exported by Bot",
+        coreRulesOnly: true,
+        activeSources: ["SD"],
+        edits: []
+      };
+
+      const out = $("#finalOut"); renderFinal({
+        nome: state.name,
+        raca: state.race,
+        classe: state.cls,
+        origem: state.origem ? state.origem.titulo : null,
+        origem_desc: state.origem ? state.origem.descricao : null,
+        alinhamento: state.align,
+        divindade: state.deity,
+        linguas: langsFinal,
+        atributos: Object.fromEntries( ATTRS.map((a,i)=>[a, {valor: state.attrs[i], mod: state.mods[i]}]) ),
+        pv: state.hp,
+        pv_info: state.hpDetail,
+        ouro: state.gold,
+        criado_em: new Date().toISOString()
+      }, out);
+
+      // ===== novo link curto (<= 500 caracteres no total) =====
+      const hash = encodeObjToHash(exportObj);
+      const base = location.href.split("#")[0];
+      const link = `${base}#${hash}`;
+      location.hash = hash;
+
+      __loadedRawObj = exportObj;
+
+      $("#stepFinal").style.display = "";
+      $("#stepFinal").scrollIntoView({behavior:"smooth", block:"start"});
+
+      $("#btnCopyLink").onclick = () => {
+        navigator.clipboard.writeText(link).then(()=> alert("Link copiado!"));
+      };
+      $("#btnReset").onclick = ()=>{ location.hash = ""; location.reload(); };
+    }
+
+    function renderFinal(result, container){
+      const attrsRows = ATTRS.map(a=>{
+        const o = result.atributos[a];
+        return `<tr><td>${a}</td><td class="score">${o.valor}</td><td class="mod">${prettyMod(o.mod)}</td></tr>`;
+      }).join("");
+      container.innerHTML = `
+        <div class="grid cols-2">
+          <div><strong>Nome</strong><br>${escapeHTML(result.nome || "—")}</div>
+          <div><strong>Raça</strong><br>${result.raca || "—"}</div>
+          <div><strong>Classe</strong><br>${result.classe || "—"}</div>
+          <div><strong>Origem</strong><br>${result.origem || "—"}</div>
+          <div><strong>Alinhamento</strong><br>${result.alinhamento || "—"}</div>
+          <div><strong>Divindade</strong><br>${result.divindade || "—"}</div>
+          <div><strong>Línguas</strong><br>${Array.isArray(result.linguas) ? result.linguas.join(", ") : (result.linguas || "—")}</div>
+          <div><strong>PV</strong><br>${result.pv ?? "—"}</div>
+          <div><strong>Ouro</strong><br>${result.ouro ?? "—"} PO</div>
+        </div>
+        <div style="margin-top:12px"><strong>Atributos</strong></div>
+        <table class="attrs" style="margin-top:6px">
+          <tr><th>Atributo</th><th>Valor</th><th>Mod</th></tr>
+          ${attrsRows}
+        </table>
+      `;
+    }
+
+    function sanitizeFileName(s){
+      return String(s)
+        .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+        .replace(/[^a-z0-9\-_ ]/gi,"")
+        .trim()
+        .replace(/\s+/g,"_") || "personagem";
+    }
+    function escapeHTML(s){
+      return String(s).replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;","&gt;":"&gt;","\"":"&quot;","'":"&#039;"}[m]));
+    }
+
+    // ========= Origens (UI) – usa origens.js =========
+    function attachOriginStep(state, onDone){
+      const list = (window.ORIGENS_POR_CLASSE && window.ORIGENS_POR_CLASSE[state.cls]) || [];
+      const area = $("#originArea");
+      area.innerHTML = "";
+      if (!list.length){
+        area.append(el("div",{class:"pill", html:"Sem origens para esta classe."}));
+        const btn = el("button",{html:"Prosseguir"});
+        btn.addEventListener("click", onDone);
+        area.append(btn);
+        return;
+      }
+
+      const row = el("div",{class:"row"});
+      const label = el("label",{class:"field"}); label.append(document.createTextNode("Origem:"));
+      const sel = el("select",{id:"originSelect"});
+      sel.append(new Option("-- Escolha --",""));
+      list.forEach(o => sel.append(new Option(o.titulo, o.titulo)));
+      label.append(sel);
+
+      const btnRand = el("button",{class:"ghost", html:"Aleatória"});
+      const btnFin  = el("button",{html:"Confirmar Origem", disabled:true});
+
+      row.append(label, btnRand, btnFin);
+      area.append(row);
+
+      const desc = el("div",{class:"final", html:"<em class='muted'>Selecione uma origem para ver a descrição.</em>"});
+      area.append(desc);
+
+      const byTitle = t => list.find(x => x.titulo === t);
+
+      const updateDesc = ()=>{
+        const ok = sel.selectedIndex>0 && sel.value.trim()!=="";
+        btnFin.disabled = !ok;
+        const pick = ok ? byTitle(sel.value) : null;
+        desc.innerHTML = pick ? `<div><strong>${pick.titulo}</strong></div><div class="muted">${pick.d || ""}</div>`
+                              : "<em class='muted'>Selecione uma origem para ver a descrição.</em>";
+      };
+
+      sel.addEventListener("change", updateDesc);
+      btnRand.addEventListener("click", ()=>{
+        const idx = 1 + Math.floor(Math.random() * list.length);
+        sel.selectedIndex = idx;
+        updateDesc();
+      });
+      btnFin.addEventListener("click", ()=>{
+        if(sel.selectedIndex<=0) return;
+        const pick = byTitle(sel.value);
+        state.origem = { titulo: pick.titulo, descricao: pick.d || "" };
+        sel.disabled = true; btnRand.disabled = true; btnFin.disabled = true;
+
+        $("#stepHP").style.display = "";
+        $("#stepHP").scrollIntoView({behavior:"smooth", block:"start"});
+        state.hp = null; $("#hpOut").style.display="none"; $("#btnRollHP").disabled=false;
+      });
+
+      sel.selectedIndex = 0; updateDesc();
+    }
+  </script>
+</body>
+</html>
